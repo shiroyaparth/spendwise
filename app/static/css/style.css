@@ -1,0 +1,117 @@
+:root {
+    --navy: #0f1c3f;
+    --navy-soft: #4a5578;
+    --bg: #f5f7fb;
+    --card-border: #e4e8f1;
+    --income: #16a34a;
+    --expense: #dc2626;
+    --accent: #2563eb;
+}
+
+body {
+    background-color: var(--bg);
+    color: var(--navy);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+    --bs-offcanvas-width: 250px;
+    background: #ffffff;
+    border-right: 1px solid var(--card-border);
+}
+
+@media (min-width: 992px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        width: 250px;
+        flex-shrink: 0;
+    }
+}
+
+.sidebar .brand {
+    display: block;
+    padding: 1.5rem 1.5rem 0.5rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--navy);
+    text-decoration: none;
+}
+
+.sidebar .brand i {
+    color: var(--accent);
+    margin-right: 0.4rem;
+}
+
+.sidebar .nav-link {
+    color: var(--navy-soft);
+    padding: 0.7rem 1.5rem;
+    border-left: 3px solid transparent;
+    font-weight: 500;
+}
+
+.sidebar .nav-link i {
+    margin-right: 0.6rem;
+}
+
+.sidebar .nav-link:hover {
+    background: var(--bg);
+    color: var(--navy);
+}
+
+.sidebar .nav-link.active {
+    background: #eef3ff;
+    color: var(--accent);
+    border-left-color: var(--accent);
+}
+
+/* ---------- Layout ---------- */
+.main-content {
+    min-width: 0; /* flex child ko overflow karne se rokta hai */
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: #ffffff;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.page-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+/* ---------- Cards ---------- */
+.summary-card,
+.panel {
+    background: #ffffff;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 1.25rem;
+}
+
+.summary-card .label {
+    color: var(--navy-soft);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.summary-card .value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-top: 0.35rem;
+}
+
+.text-income {
+    color: var(--income);
+}
+
+.text-expense {
+    color: var(--expense);
+}
