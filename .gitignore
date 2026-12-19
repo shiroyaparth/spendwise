@@ -221,6 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+<<<<<<< HEAD
 # Python
 __pycache__/
 *.py[cod]
@@ -248,3 +249,4 @@ __pycache__/
 .env
 *.pyc
 .vscode/
+
