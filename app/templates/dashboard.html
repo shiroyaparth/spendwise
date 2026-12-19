@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="text-muted mb-0">Aapki financial overview</p>
+    </div>
+</div>
+
+<!-- Summary cards: values Phase 5 mein database se aayengi -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="summary-card">
+            <div class="label">Total Income</div>
+            <div class="value text-income">&mdash;</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="summary-card">
+            <div class="label">Total Expenses</div>
+            <div class="value text-expense">&mdash;</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="summary-card">
+            <div class="label">Available Balance</div>
+            <div class="value">&mdash;</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="summary-card">
+            <div class="label">Savings %</div>
+            <div class="value">&mdash;</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <div class="panel">
+            <h5>Recent Transactions</h5>
+            <p class="text-muted mb-0">Phase 4 aur 5 ke baad yahan transactions dikhenge.</p>
+        </div>
+    </div>
+    <div class="col-12 col-xl-5">
+        <div class="panel">
+            <h5>Spending by Category</h5>
+            <p class="text-muted mb-0">Chart Phase 6 mein aayega.</p>
+        </div>
+    </div>
+</div>
+
+<div class="panel mt-3">
+    <h5>Routing Demo (temporary)</h5>
+    <ul class="mb-0">
+        <li><a href="{{ url_for('main.hello', name='Flask') }}">Dynamic route: /hello/Flask</a></li>
+        <li><a href="{{ url_for('main.demo_greet') }}">GET/POST form demo</a></li>
+        <li><a href="{{ url_for('main.db_check') }}">Database check</a></li>
+    </ul>
+</div>
+{% endblock %}
