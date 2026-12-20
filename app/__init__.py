@@ -1,7 +1,11 @@
 from flask import Flask
+
+from app import models  # noqa: F401  (models register karne ke liye import zaroori hai)
+from app.commands import register_commands
 from app.extensions import csrf, db, migrate
 from app.routes import register_blueprints
 from config import DevelopmentConfig
+
 
 def create_app(config_class=DevelopmentConfig) -> Flask:
     """Application factory: ek configured Flask app banake return karta hai."""
@@ -13,7 +17,8 @@ def create_app(config_class=DevelopmentConfig) -> Flask:
     migrate.init_app(app, db)
     csrf.init_app(app)
 
-    # Saare blueprints register karo
+    # Blueprints aur CLI commands register karo
     register_blueprints(app)
+    register_commands(app)
 
     return app
