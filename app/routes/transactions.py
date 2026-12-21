@@ -1,10 +1,27 @@
-from flask import Blueprint, current_app, flash, redirect, render_template, url_for
+from datetime import date
+
+from flask import (
+    Blueprint,
+    Response,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import joinedload
 
 from app.extensions import db
 from app.forms import TransactionForm
 from app.models import Transaction
+from app.services.transaction_service import (
+    generate_csv,
+    get_all_categories,
+    get_filtered_totals,
+    get_filtered_transactions,
+    parse_filters,
+)
 
 transactions_bp = Blueprint("transactions", __name__)
 
@@ -17,14 +34,34 @@ def format_inr(value):
 
 @transactions_bp.route("/")
 def index():
-    """Saari transactions, latest pehle."""
-    statement = (
-        db.select(Transaction)
-        .options(joinedload(Transaction.category))  # N+1 queries se bachata hai
-        .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
+    """Transactions list: search + filters (query string se)."""
+    filters = parse_filters(request.args)
+    transactions = get_filtered_transactions(filters)
+    total_income, total_expense = get_filtered_totals(filters)
+
+    return render_template(
+        "transactions.html",
+        transactions=transactions,
+        filters=filters,
+        categories=get_all_categories(),
+        total_income=total_income,
+        total_expense=total_expense,
+        export_args=filters.to_query_args(),
     )
-    transactions = db.session.scalars(statement).all()
-    return render_template("transactions.html", transactions=transactions)
+
+
+@transactions_bp.route("/export")
+def export():
+    """Same filters ke saath CSV download."""
+    filters = parse_filters(request.args)
+    transactions = get_filtered_transactions(filters)
+
+    filename = f"spendwise_transactions_{date.today().isoformat()}.csv"
+    return Response(
+        generate_csv(transactions),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @transactions_bp.route("/add", methods=["GET", "POST"])
