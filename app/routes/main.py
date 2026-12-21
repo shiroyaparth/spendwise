@@ -1,38 +1,18 @@
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, render_template, request
 from sqlalchemy import text
 
 from app.extensions import db
+from app.services.dashboard_service import get_dashboard_summary, normalize_period
 
 main_bp = Blueprint("main", __name__)
 
 
 @main_bp.route("/")
 def dashboard():
-    """Dashboard page. Real stats Phase 5 mein aayenge."""
-    return render_template("dashboard.html")
-
-
-@main_bp.route("/hello/<name>")
-def hello(name):
-    """Dynamic route demo: URL ka <name> part function argument ban jata hai."""
-    return render_template("hello.html", name=name)
-
-
-@main_bp.route("/demo/greet", methods=["GET", "POST"])
-def demo_greet():
-    """GET/POST + request.form + flash + redirect (PRG pattern) ka demo."""
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-
-        if not name:
-            flash("Naam khali nahi ho sakta.", "danger")
-        else:
-            flash(f"Namaste, {name}! Form successfully submit hua.", "success")
-
-        # POST ke baad redirect: refresh karne pe form dobara submit nahi hoga
-        return redirect(url_for("main.demo_greet"))
-
-    return render_template("demo_form.html")
+    """Dashboard: route sirf input padhta hai, service ko call karta hai, template render karta hai."""
+    period = normalize_period(request.args.get("period"))
+    summary = get_dashboard_summary(period)
+    return render_template("dashboard.html", summary=summary, period=period)
 
 
 @main_bp.route("/db-check")
