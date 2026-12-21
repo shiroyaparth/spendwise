@@ -3,15 +3,99 @@
 {% block title %}Transactions{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h1 class="page-title">Transactions</h1>
-        <p class="text-muted mb-0">{{ transactions | length }} record(s)</p>
+        <p class="text-muted mb-0">
+            {{ transactions | length }} record(s){% if filters.is_active %} matching your filters{% endif %}
+        </p>
     </div>
-    <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">
-        <i class="bi bi-plus-lg"></i> Add Transaction
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('transactions.export', **export_args) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+        <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Add Transaction
+        </a>
+    </div>
 </div>
+
+<!-- Filter bar: GET form, isliye CSRF token nahi -->
+<div class="panel mb-3">
+    <form method="get" action="{{ url_for('transactions.index') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-6 col-xl-3">
+            <label for="q" class="form-label small mb-1">Search title</label>
+            <input type="text" id="q" name="q" value="{{ filters.q }}" maxlength="100"
+                   class="form-control form-control-sm" placeholder="e.g. lunch">
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <label for="type" class="form-label small mb-1">Type</label>
+            <select id="type" name="type" class="form-select form-select-sm">
+                <option value="">All</option>
+                <option value="income" {{ 'selected' if filters.type == 'income' }}>Income</option>
+                <option value="expense" {{ 'selected' if filters.type == 'expense' }}>Expense</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <label for="category_id" class="form-label small mb-1">Category</label>
+            <select id="category_id" name="category_id" class="form-select form-select-sm">
+                <option value="">All</option>
+                {% for group_type in ['expense', 'income'] %}
+                <optgroup label="{{ group_type | capitalize }}">
+                    {% for c in categories if c.type == group_type %}
+                    <option value="{{ c.id }}" {{ 'selected' if filters.category_id == c.id }}>{{ c.name }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <label for="start_date" class="form-label small mb-1">From</label>
+            <input type="date" id="start_date" name="start_date"
+                   value="{{ filters.start_date.isoformat() if filters.start_date }}"
+                   class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <label for="end_date" class="form-label small mb-1">To</label>
+            <input type="date" id="end_date" name="end_date"
+                   value="{{ filters.end_date.isoformat() if filters.end_date }}"
+                   class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-xl-1 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if filters.is_active %}
+            <a href="{{ url_for('transactions.index') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% if transactions %}
+<!-- Filtered totals -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        <div class="summary-card">
+            <div class="label">Income</div>
+            <div class="value text-income fs-5">{{ total_income | inr }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="summary-card">
+            <div class="label">Expenses</div>
+            <div class="value text-expense fs-5">{{ total_expense | inr }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        {% set net = total_income - total_expense %}
+        <div class="summary-card">
+            <div class="label">Net</div>
+            <div class="value fs-5 {{ 'text-expense' if net < 0 }}">
+                {{ '-' if net < 0 }}{{ net | abs | inr }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <div class="panel">
     {% if transactions %}
@@ -65,6 +149,11 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+    {% elif filters.is_active %}
+    <div class="text-center py-5">
+        <p class="text-muted mb-3">No transactions match your filters.</p>
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-outline-secondary">Clear filters</a>
     </div>
     {% else %}
     <div class="text-center py-5">
