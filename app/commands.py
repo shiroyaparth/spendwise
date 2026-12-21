@@ -25,27 +25,36 @@ DEFAULT_CATEGORIES = {
 }
 
 
+def seed_default_categories() -> tuple[int, int]:
+    """
+    Default categories insert karta hai. Dobara chalane pe duplicates nahi bante.
+    (added, skipped) return karta hai. Application context ke andar chalana zaroori hai.
+    """
+    added = 0
+    skipped = 0
+
+    for category_type, names in DEFAULT_CATEGORIES.items():
+        for name in names:
+            exists = db.session.scalar(
+                db.select(Category).where(
+                    Category.name == name, Category.type == category_type
+                )
+            )
+            if exists:
+                skipped += 1
+                continue
+            db.session.add(Category(name=name, type=category_type))
+            added += 1
+
+    db.session.commit()
+    return added, skipped
+
+
 def register_commands(app: Flask) -> None:
     """Custom CLI commands register karta hai (flask --app run <command>)."""
 
     @app.cli.command("seed-categories")
     def seed_categories() -> None:
-        """Default categories insert karta hai (dobara chalane pe duplicates nahi bante)."""
-        added = 0
-        skipped = 0
-
-        for category_type, names in DEFAULT_CATEGORIES.items():
-            for name in names:
-                exists = db.session.scalar(
-                    db.select(Category).where(
-                        Category.name == name, Category.type == category_type
-                    )
-                )
-                if exists:
-                    skipped += 1
-                    continue
-                db.session.add(Category(name=name, type=category_type))
-                added += 1
-
-        db.session.commit()
+        """Default categories insert karta hai."""
+        added, skipped = seed_default_categories()
         click.echo(f"Added {added} categories ({skipped} already existed).")
