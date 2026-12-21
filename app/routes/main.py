@@ -4,6 +4,7 @@ from flask import Blueprint, current_app, render_template, request, url_for
 from sqlalchemy import text
 
 from app.extensions import db
+from app.services.budget_service import get_budget_alerts
 from app.services.dashboard_service import get_dashboard_summary, normalize_period
 
 main_bp = Blueprint("main", __name__)
@@ -20,11 +21,15 @@ def dashboard():
     chart_month = date.today().strftime("%Y-%m") if period == "month" else None
     category_chart_url = url_for("analytics.category_data", month=chart_month)
 
+    # Budget alerts hamesha current month ke hote hain (period toggle se independent)
+    budget_alerts = get_budget_alerts(date.today().replace(day=1))
+
     return render_template(
         "dashboard.html",
         summary=summary,
         period=period,
         category_chart_url=category_chart_url,
+        budget_alerts=budget_alerts,
     )
 
 
