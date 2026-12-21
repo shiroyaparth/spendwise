@@ -1,0 +1,56 @@
+{# Field ke validation errors dikhane wala macro #}
+{% macro field_errors(field) %}
+    {% for error in field.errors %}
+        <div class="invalid-feedback d-block">{{ error }}</div>
+    {% endfor %}
+{% endmacro %}
+
+{# Add aur Edit dono pages is form ko use karte hain #}
+{% macro transaction_form(form, submit_label, cancel_url) %}
+<form method="post" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+        {{ form.title.label(class_="form-label") }}
+        {{ form.title(class_="form-control" ~ (" is-invalid" if form.title.errors else ""), placeholder="e.g. Lunch at office") }}
+        {{ field_errors(form.title) }}
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.type.label(class_="form-label") }}
+            {{ form.type(class_="form-select" ~ (" is-invalid" if form.type.errors else "")) }}
+            {{ field_errors(form.type) }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.category_id.label(class_="form-label") }}
+            {{ form.category_id(class_="form-select" ~ (" is-invalid" if form.category_id.errors else "")) }}
+            {{ field_errors(form.category_id) }}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.amount.label(class_="form-label") }}
+            {{ form.amount(class_="form-control" ~ (" is-invalid" if form.amount.errors else ""), step="0.01", min="0.01", placeholder="0.00") }}
+            {{ field_errors(form.amount) }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.transaction_date.label(class_="form-label") }}
+            {{ form.transaction_date(class_="form-control" ~ (" is-invalid" if form.transaction_date.errors else "")) }}
+            {{ field_errors(form.transaction_date) }}
+        </div>
+    </div>
+
+    <div class="mb-4">
+        {{ form.description.label(class_="form-label") }}
+        {{ form.description(class_="form-control" ~ (" is-invalid" if form.description.errors else ""), rows=3, placeholder="Optional notes") }}
+        {{ field_errors(form.description) }}
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+        <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+{% endmacro %}
