@@ -1,4 +1,6 @@
-from flask import Blueprint, current_app, render_template, request
+from datetime import date
+
+from flask import Blueprint, current_app, render_template, request, url_for
 from sqlalchemy import text
 
 from app.extensions import db
@@ -12,7 +14,18 @@ def dashboard():
     """Dashboard: route sirf input padhta hai, service ko call karta hai, template render karta hai."""
     period = normalize_period(request.args.get("period"))
     summary = get_dashboard_summary(period)
-    return render_template("dashboard.html", summary=summary, period=period)
+
+    # Doughnut chart ka data URL: "month" period mein current month, warna all-time.
+    # url_for None wale parameters ko URL se hata deta hai.
+    chart_month = date.today().strftime("%Y-%m") if period == "month" else None
+    category_chart_url = url_for("analytics.category_data", month=chart_month)
+
+    return render_template(
+        "dashboard.html",
+        summary=summary,
+        period=period,
+        category_chart_url=category_chart_url,
+    )
 
 
 @main_bp.route("/db-check")
