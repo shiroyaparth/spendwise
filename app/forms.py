@@ -7,6 +7,7 @@ from wtforms.validators import DataRequired, InputRequired, Length, Optional, Va
 
 from app.extensions import db
 from app.models import Category
+from app.services.analytics_service import parse_month
 
 # Numeric(12, 2) mein max 10 digits integer part + 2 decimal
 MAX_AMOUNT = Decimal("9999999999.99")
@@ -80,3 +81,27 @@ class TransactionForm(FlaskForm):
         category = db.session.get(Category, field.data)
         if category is None or category.type != self.type.data:
             raise ValidationError("Selected category does not match the transaction type.")
+
+
+class BudgetForm(FlaskForm):
+    month = StringField("Month", validators=[DataRequired(message="Select a month.")])
+    # 0 = overall monthly budget (DB mein category_id NULL), baaki expense categories
+    category_id = SelectField("Budget for", coerce=int)
+    amount = DecimalField(
+        "Budget amount",
+        places=2,
+        validators=[InputRequired(message="Amount is required."), validate_money],
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        expense_categories = db.session.scalars(
+            db.select(Category).where(Category.type == "expense").order_by(Category.id)
+        ).all()
+        self.category_id.choices = [(0, "Overall monthly budget")] + [
+            (category.id, category.name) for category in expense_categories
+        ]
+
+    def validate_month(self, field):
+        if parse_month(field.data) is None:
+            raise ValidationError("Enter a valid month.")
