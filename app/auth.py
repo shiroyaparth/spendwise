@@ -5,7 +5,8 @@ from app.extensions import db, login_manager
 from app.models import User
 
 # Sirf ye endpoints bina login ke khule hain. Baaki sab protected (default-deny).
-PUBLIC_ENDPOINTS = {"auth.login", "static"}
+# main.healthz: hosting platform ka health check, koi data nahi deta.
+PUBLIC_ENDPOINTS = {"auth.login", "static", "main.healthz"}
 
 
 @login_manager.user_loader
