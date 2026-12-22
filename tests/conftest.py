@@ -4,12 +4,18 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func
 from sqlalchemy.engine import make_url
+from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app.commands import seed_default_categories
 from app.extensions import db
-from app.models import Budget, Category, Transaction
+from app.models import Budget, Category, Transaction, User
 from config import TestingConfig
+
+TEST_USERNAME = "tester"
+TEST_PASSWORD = "correct-horse-battery"
+# Tests mein fast hash (sirf test ke liye): har test mein scrypt ka kharcha na ho
+TEST_PASSWORD_HASH = generate_password_hash(TEST_PASSWORD, method="pbkdf2:sha256:1000")
 
 
 @pytest.fixture(scope="session")
@@ -40,18 +46,42 @@ def app():
 
 @pytest.fixture(autouse=True)
 def clean_tables(app):
-    """Har test ke baad transactions aur budgets saaf (categories seed ki hui rehti hain)."""
+    """Har test ke baad transactions, budgets aur users saaf (categories seed ki hui rehti hain)."""
     yield
     with app.app_context():
         db.session.rollback()
         db.session.execute(db.delete(Budget))
         db.session.execute(db.delete(Transaction))
+        db.session.execute(db.delete(User))
         db.session.commit()
 
 
 @pytest.fixture
-def client(app):
+def credentials() -> dict:
+    return {"username": TEST_USERNAME, "password": TEST_PASSWORD}
+
+
+@pytest.fixture
+def existing_user(app):
+    """Database mein test user."""
+    with app.app_context():
+        db.session.add(User(username=TEST_USERNAME, password_hash=TEST_PASSWORD_HASH))
+        db.session.commit()
+
+
+@pytest.fixture
+def anonymous_client(app):
+    """Bina login wala client."""
     return app.test_client()
+
+
+@pytest.fixture
+def client(app, existing_user, credentials):
+    """Logged-in client (asli /login flow se). Purane saare tests isi ko use karte hain."""
+    test_client = app.test_client()
+    response = test_client.post("/login", data=credentials)
+    assert response.status_code == 302
+    return test_client
 
 
 @pytest.fixture
