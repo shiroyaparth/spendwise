@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="page-title">Analytics</h1>
+        <p class="text-muted mb-0">Spending insights for {{ month_label }}</p>
+    </div>
+    <!-- GET form: month query string mein jata hai, isliye CSRF token ki zarurat nahi -->
+    <form method="get" class="d-flex align-items-center gap-2">
+        <label for="month" class="small text-muted mb-0">Month</label>
+        <input type="month" id="month" name="month" value="{{ selected_month }}"
+               class="form-control form-control-sm">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-xl-7">
+        <div class="panel">
+            <h5>Income vs Expense (last 6 months)</h5>
+            <div style="position: relative; height: 300px;">
+                <canvas data-chart="monthly"
+                        data-url="{{ url_for('analytics.monthly_data', months=6) }}"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-5">
+        <div class="panel">
+            <h5>Expenses by Category ({{ month_label }})</h5>
+            <div style="position: relative; height: 300px;">
+                <canvas data-chart="categories"
+                        data-url="{{ url_for('analytics.category_data', month=selected_month) }}"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <h5>Daily Spending ({{ month_label }})</h5>
+    <div style="position: relative; height: 300px;">
+        <canvas data-chart="daily"
+                data-url="{{ url_for('analytics.daily_data', month=selected_month) }}"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}
