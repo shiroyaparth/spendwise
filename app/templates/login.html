@@ -25,5 +25,11 @@
 
         <button type="submit" class="btn btn-primary w-100">Log in</button>
     </form>
+
+    {% if config.REGISTRATION_ENABLED %}
+    <p class="text-center small text-muted mt-3 mb-0">
+        New here? <a href="{{ url_for('auth.register') }}">Create an account</a>
+    </p>
+    {% endif %}
 </div>
 {% endblock %}

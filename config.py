@@ -61,6 +61,13 @@ class Config:
     RATELIMIT_ENABLED = True
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
+        # "0" karne par /register band ho jata hai (404). Naye users na chahiye toh band rakho.
+    REGISTRATION_ENABLED = os.getenv("REGISTRATION_ENABLED", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
 
 
 class DevelopmentConfig(Config):
