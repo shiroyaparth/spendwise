@@ -1,7 +1,8 @@
 from datetime import date
 
-from flask import Blueprint, current_app, render_template, request, url_for
+from flask import Blueprint, current_app, jsonify, render_template, request, url_for
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.services.budget_service import get_budget_alerts
@@ -33,9 +34,20 @@ def dashboard():
     )
 
 
+@main_bp.route("/healthz")
+def healthz():
+    """Public health check (hosting platform ke liye). DB chal raha hai ya nahi, bas itna batata hai."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        current_app.logger.exception("Health check failed")
+        return jsonify(status="unavailable"), 503
+    return jsonify(status="ok")
+
+
 @main_bp.route("/db-check")
 def db_check():
-    """Phase 1 ka database connectivity check."""
+    """Phase 1 ka database connectivity check (login ke peeche)."""
     try:
         version = db.session.execute(text("SELECT version();")).scalar()
         return f"<h1>Database connected</h1><p>{version}</p>"

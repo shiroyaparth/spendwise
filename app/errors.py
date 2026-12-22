@@ -1,4 +1,5 @@
 from flask import Flask, make_response, render_template
+from flask_limiter.errors import RateLimitExceeded
 from flask_wtf.csrf import CSRFError
 
 from app.extensions import db
@@ -19,6 +20,14 @@ def register_error_handlers(app: Flask) -> None:
             400,
             "Form expired",
             "Your form session expired or was invalid. Go back, refresh the page and try again.",
+        )
+
+    @app.errorhandler(RateLimitExceeded)
+    def handle_rate_limit(error):
+        return _render_error(
+            429,
+            "Too many attempts",
+            "Too many failed attempts. Please wait a few minutes and try again.",
         )
 
     @app.errorhandler(404)
