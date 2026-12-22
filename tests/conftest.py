@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from app.extensions import limiter
 
 import pytest
 from sqlalchemy import func
@@ -11,6 +12,12 @@ from app.commands import seed_default_categories
 from app.extensions import db
 from app.models import Budget, Category, Transaction, User
 from config import TestingConfig
+import pytest
+from app.extensions import limiter
+
+@pytest.fixture(autouse=True)
+def limiter_off_by_default(app, monkeypatch):  # app pehle banega
+    monkeypatch.setattr(limiter, "enabled", False)
 
 TEST_USERNAME = "tester"
 TEST_PASSWORD = "correct-horse-battery"
