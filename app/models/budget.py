@@ -22,8 +22,9 @@ from app.models.category import Category
 
 class Budget(db.Model):
     """
-    category_id NULL     -> us month ka overall spending budget
-    category_id NOT NULL -> us month ka category-specific budget
+    Har budget ek user ka hota hai.
+    category_id NULL     -> us user ka us month ka overall spending budget
+    category_id NOT NULL -> us user ka us month ka category-specific budget
     month hamesha mahine ka pehla din hota hai (jaise 2026-12-01).
     """
 
@@ -31,12 +32,15 @@ class Budget(db.Model):
     __table_args__ = (
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("EXTRACT(DAY FROM month) = 1", name="month_first_day"),
-        # Ek month mein ek category ka sirf ek budget
-        UniqueConstraint("month", "category_id", name="uq_budgets_month_category_id"),
-        # NULL category (overall budget) ke liye alag partial unique index,
-        # kyunki PostgreSQL unique constraint mein NULLs ko distinct maanta hai
+        # Ek user ke ek month mein ek category ka sirf ek budget
+        UniqueConstraint(
+            "user_id", "month", "category_id", name="uq_budgets_user_month_category_id"
+        ),
+        # NULL category (overall budget) ke liye partial unique index: PostgreSQL
+        # unique constraint mein NULLs ko distinct maanta hai
         Index(
-            "uq_budgets_overall_month",
+            "uq_budgets_overall_user_month",
+            "user_id",
             "month",
             unique=True,
             postgresql_where=text("category_id IS NULL"),
@@ -44,6 +48,7 @@ class Budget(db.Model):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     month: Mapped[date] = mapped_column(Date)
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="CASCADE")
@@ -60,4 +65,4 @@ class Budget(db.Model):
 
     def __repr__(self) -> str:
         scope = self.category_id if self.category_id else "overall"
-        return f"<Budget {self.month} {scope} {self.amount}>"
+        return f"<Budget user={self.user_id} {self.month} {scope} {self.amount}>"

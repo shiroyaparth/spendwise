@@ -25,11 +25,13 @@ class Transaction(db.Model):
     __table_args__ = (
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("type IN ('income', 'expense')", name="type_valid"),
-        # Date filters aur dashboard queries tez karne ke liye
-        Index("ix_transactions_transaction_date", "transaction_date"),
+        # Har query user_id se filter hoti hai, aksar date ke saath
+        Index("ix_transactions_user_id_transaction_date", "user_id", "transaction_date"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Transaction kis user ki hai. User delete ho toh uski transactions bhi.
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(120))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     type: Mapped[str] = mapped_column(String(10))
