@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 
 from app.auth_forms import LoginForm
+from app.extensions import limiter
 from app.services.auth_service import authenticate
 
 auth_bp = Blueprint("auth", __name__)
@@ -23,6 +24,12 @@ def safe_next_url(target: str | None) -> str | None:
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(
+    "5 per minute;20 per hour",
+    methods=["POST"],
+    # Sirf failed attempts count hote hain: success par redirect (302) aata hai
+    deduct_when=lambda response: response.status_code != 302,
+)
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.dashboard"))
