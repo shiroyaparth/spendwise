@@ -1,11 +1,13 @@
 from datetime import date
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.forms import BudgetForm
 from app.models import Budget
+from app.ownership import get_owned_or_404
 from app.services.analytics_service import month_bounds, parse_month
 from app.services.budget_service import get_budget_overview, save_budget
 
@@ -25,7 +27,7 @@ def index():
         month = parse_month(form.month.data)
         category_id = form.category_id.data or None  # 0 -> None (overall budget)
         try:
-            created = save_budget(month, category_id, form.amount.data)
+            created = save_budget(current_user.id, month, category_id, form.amount.data)
         except SQLAlchemyError:
             db.session.rollback()
             current_app.logger.exception("Failed to save budget")
@@ -47,7 +49,7 @@ def index():
     return render_template(
         "budgets.html",
         form=form,
-        overview=get_budget_overview(month),
+        overview=get_budget_overview(current_user.id, month),
         month=month,
         month_label=month.strftime("%B %Y"),
         previous_month=previous_month.strftime("%Y-%m"),
@@ -57,7 +59,7 @@ def index():
 
 @budgets_bp.route("/<int:budget_id>/delete", methods=["POST"])
 def delete(budget_id):
-    budget = db.get_or_404(Budget, budget_id)
+    budget = get_owned_or_404(Budget, budget_id, current_user.id)
     month_param = budget.month.strftime("%Y-%m")
     try:
         db.session.delete(budget)
