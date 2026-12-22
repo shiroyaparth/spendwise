@@ -1,6 +1,7 @@
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from sqlalchemy import func
 from werkzeug.security import check_password_hash
 
 from app.extensions import db
@@ -14,7 +15,6 @@ PROTECTED_URLS = [
     "/transactions/export",
     "/budgets/",
     "/analytics/",
-    "/db-check",
 ]
 
 LONG_PASSWORD = "a-long-password-1"
@@ -27,6 +27,11 @@ def test_protected_pages_redirect_to_login(anonymous_client, url):
     response = anonymous_client.get(url)
     assert response.status_code == 302
     assert urlparse(response.headers["Location"]).path == "/login"
+
+
+def test_db_check_route_no_longer_exists(client):
+    # Version leak rokne ke liye hata diya gaya (ab koi bhi register kar sakta hai)
+    assert client.get("/db-check").status_code == 404
 
 
 def test_redirect_keeps_original_page_in_next(anonymous_client):
@@ -152,8 +157,8 @@ def test_anonymous_logout_redirects_to_login(anonymous_client):
 
 def test_password_is_stored_hashed(app):
     with app.app_context():
-        user = create_user("parth", LONG_PASSWORD)
-        assert user.username == "parth"  # normalized
+        user = create_user("Manav", LONG_PASSWORD)
+        assert user.username == "manav"  # normalized
         assert user.password_hash != LONG_PASSWORD
         assert LONG_PASSWORD not in user.password_hash
         assert check_password_hash(user.password_hash, LONG_PASSWORD)
@@ -166,8 +171,8 @@ def test_password_is_stored_hashed(app):
         ("   ", LONG_PASSWORD, "Username is required"),
         ("bad name!", LONG_PASSWORD, "can only contain"),
         ("x" * 51, LONG_PASSWORD, "at most 50"),
-        ("parth", "short", "at least 10"),
-        ("parth", "p" * 129, "at most 128"),
+        ("manav", "short", "at least 10"),
+        ("manav", "p" * 129, "at most 128"),
     ],
 )
 def test_create_user_validation(app, username, password, message):
@@ -177,11 +182,14 @@ def test_create_user_validation(app, username, password, message):
         assert db.session.scalar(db.select(User)) is None
 
 
-def test_only_one_user_can_be_created(app):
+def test_multiple_users_allowed_but_not_duplicate_usernames(app):
     with app.app_context():
-        create_user("parth", LONG_PASSWORD)
-        with pytest.raises(ValueError, match="already exists"):
-            create_user("second", LONG_PASSWORD)
+        create_user("manav", LONG_PASSWORD)
+        create_user("second", LONG_PASSWORD)
+        with pytest.raises(ValueError, match="already taken"):
+            create_user("MANAV", LONG_PASSWORD)  # case-insensitive duplicate
+
+        assert db.session.scalar(db.select(func.count()).select_from(User)) == 2
 
 
 def test_authenticate(app, existing_user, credentials):
@@ -196,16 +204,16 @@ def test_authenticate(app, existing_user, credentials):
 
 def test_set_password_replaces_old_password(app):
     with app.app_context():
-        create_user("parth", LONG_PASSWORD)
-        set_password("parth", "another-long-pass-2")
+        create_user("manav", LONG_PASSWORD)
+        set_password("manav", "another-long-pass-2")
 
-        assert authenticate("parth", LONG_PASSWORD) is None
-        assert authenticate("parth", "another-long-pass-2") is not None
+        assert authenticate("manav", LONG_PASSWORD) is None
+        assert authenticate("manav", "another-long-pass-2") is not None
 
         with pytest.raises(ValueError, match="No such user"):
             set_password("nobody", "another-long-pass-2")
         with pytest.raises(ValueError, match="at least 10"):
-            set_password("parth", "short")
+            set_password("manav", "short")
 
 
 # ---------- CLI ----------
@@ -213,27 +221,27 @@ def test_set_password_replaces_old_password(app):
 def test_cli_create_user_and_set_password(app):
     runner = app.test_cli_runner()
 
-    result = runner.invoke(args=["create-user", "--username", "parth", "--password", LONG_PASSWORD])
+    result = runner.invoke(args=["create-user", "--username", "Manav", "--password", LONG_PASSWORD])
     assert result.exit_code == 0
-    assert "User 'parth' created." in result.output
+    assert "User 'manav' created." in result.output
 
-    again = runner.invoke(args=["create-user", "--username", "other", "--password", LONG_PASSWORD])
-    assert again.exit_code != 0
-    assert "already exists" in again.output
+    duplicate = runner.invoke(args=["create-user", "--username", "MANAV", "--password", LONG_PASSWORD])
+    assert duplicate.exit_code != 0
+    assert "already taken" in duplicate.output
 
     changed = runner.invoke(
-        args=["set-password", "--username", "parth", "--password", "another-long-pass-2"]
+        args=["set-password", "--username", "manav", "--password", "another-long-pass-2"]
     )
     assert changed.exit_code == 0
 
     with app.app_context():
-        assert authenticate("parth", "another-long-pass-2") is not None
-        assert authenticate("parth", LONG_PASSWORD) is None
+        assert authenticate("manav", "another-long-pass-2") is not None
+        assert authenticate("manav", LONG_PASSWORD) is None
 
 
 def test_cli_rejects_weak_password(app):
     result = app.test_cli_runner().invoke(
-        args=["create-user", "--username", "parth", "--password", "short"]
+        args=["create-user", "--username", "manav", "--password", "short"]
     )
     assert result.exit_code != 0
     assert "at least 10" in result.output

@@ -19,7 +19,7 @@ import pytest
         "/analytics/data/monthly",
         "/analytics/data/categories",
         "/analytics/data/daily",
-        "/db-check",
+        
     ],
 )
 def test_pages_load(client, url):
