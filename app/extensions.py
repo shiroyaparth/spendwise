@@ -1,3 +1,4 @@
+from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
@@ -19,3 +20,9 @@ naming_convention = {
 db = SQLAlchemy(metadata=MetaData(naming_convention=naming_convention))
 migrate = Migrate()
 csrf = CSRFProtect()
+
+login_manager = LoginManager()
+login_manager.login_view = "auth.login"
+# "basic": IP/browser badalne par session "not fresh" hota hai, logout nahi.
+# ("strong" mein logout ho jata hai, mobile network par irritating hai.)
+login_manager.session_protection = "basic"

@@ -25,6 +25,10 @@ class Config:
     SQLALCHEMY_DATABASE_URI = build_database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # Session cookie: JavaScript se padhi nahi ja sakti, aur doosri sites ke POST ke saath nahi jati
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+
 
 class DevelopmentConfig(Config):
     DEBUG = True
