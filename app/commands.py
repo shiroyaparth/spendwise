@@ -3,6 +3,7 @@ from flask import Flask
 
 from app.extensions import db
 from app.models import Category
+from app.services.auth_service import create_user, set_password
 
 DEFAULT_CATEGORIES = {
     "expense": [
@@ -58,3 +59,25 @@ def register_commands(app: Flask) -> None:
         """Default categories insert karta hai."""
         added, skipped = seed_default_categories()
         click.echo(f"Added {added} categories ({skipped} already existed).")
+
+    @app.cli.command("create-user")
+    @click.option("--username", prompt=True, help="Login username.")
+    @click.password_option(help="Login password. Omit it to be asked securely.")
+    def create_user_command(username: str, password: str) -> None:
+        """Login user banata hai (sirf pehla user)."""
+        try:
+            user = create_user(username, password)
+        except ValueError as error:
+            raise click.ClickException(str(error))
+        click.echo(f"User '{user.username}' created.")
+
+    @app.cli.command("set-password")
+    @click.option("--username", prompt=True, help="Existing username.")
+    @click.password_option(help="New password. Omit it to be asked securely.")
+    def set_password_command(username: str, password: str) -> None:
+        """Existing user ka password badalta hai."""
+        try:
+            user = set_password(username, password)
+        except ValueError as error:
+            raise click.ClickException(str(error))
+        click.echo(f"Password updated for '{user.username}'.")

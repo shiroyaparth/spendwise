@@ -12,7 +12,8 @@
 <body>
 <div class="d-flex">
 
-    <!-- Sidebar: lg screens pe fixed, chhoti screens pe offcanvas (slide-in) -->
+    {% if current_user.is_authenticated %}
+    <!-- Sidebar: sirf logged-in user ko. lg screens pe fixed, chhoti screens pe offcanvas -->
     <nav class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar">
         <div class="offcanvas-header d-lg-none">
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar"></button>
@@ -47,17 +48,32 @@
                     </a>
                 </li>
             </ul>
+
+            <div class="px-4 mt-4 pt-3 border-top">
+                <div class="small text-muted mb-2">
+                    <i class="bi bi-person-circle"></i> {{ current_user.username }}
+                </div>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                        <i class="bi bi-box-arrow-right"></i> Log out
+                    </button>
+                </form>
+            </div>
         </div>
     </nav>
+    {% endif %}
 
     <!-- Main content -->
     <div class="main-content flex-grow-1">
-        <header class="topbar d-lg-none">
-            <button class="btn btn-outline-secondary" type="button"
+        <header class="topbar{% if current_user.is_authenticated %} d-lg-none{% endif %}">
+            {% if current_user.is_authenticated %}
+            <button class="btn btn-outline-secondary me-3" type="button"
                     data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar">
                 <i class="bi bi-list"></i>
             </button>
-            <span class="fw-semibold ms-3">SpendWise</span>
+            {% endif %}
+            <span class="fw-semibold"><i class="bi bi-wallet2 text-primary"></i> SpendWise</span>
         </header>
 
         <main class="p-4">
