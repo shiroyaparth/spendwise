@@ -1,6 +1,5 @@
 from datetime import date
 from decimal import Decimal
-from app.extensions import limiter
 
 import pytest
 from sqlalchemy import func
@@ -12,14 +11,9 @@ from app.commands import seed_default_categories
 from app.extensions import db
 from app.models import Budget, Category, Transaction, User
 from config import TestingConfig
-import pytest
-from app.extensions import limiter
-
-@pytest.fixture(autouse=True)
-def limiter_off_by_default(app, monkeypatch):  # app pehle banega
-    monkeypatch.setattr(limiter, "enabled", False)
 
 TEST_USERNAME = "tester"
+OTHER_USERNAME = "other"
 TEST_PASSWORD = "correct-horse-battery"
 # Tests mein fast hash (sirf test ke liye): har test mein scrypt ka kharcha na ho
 TEST_PASSWORD_HASH = generate_password_hash(TEST_PASSWORD, method="pbkdf2:sha256:1000")
@@ -63,17 +57,29 @@ def clean_tables(app):
         db.session.commit()
 
 
+def _create_user(app, username: str) -> int:
+    with app.app_context():
+        user = User(username=username, password_hash=TEST_PASSWORD_HASH)
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
 @pytest.fixture
 def credentials() -> dict:
     return {"username": TEST_USERNAME, "password": TEST_PASSWORD}
 
 
 @pytest.fixture
-def existing_user(app):
-    """Database mein test user."""
-    with app.app_context():
-        db.session.add(User(username=TEST_USERNAME, password_hash=TEST_PASSWORD_HASH))
-        db.session.commit()
+def existing_user(app) -> int:
+    """Database mein pehla test user. Uski id return karta hai."""
+    return _create_user(app, TEST_USERNAME)
+
+
+@pytest.fixture
+def other_user(app) -> int:
+    """Doosra test user (isolation tests ke liye). Uski id return karta hai."""
+    return _create_user(app, OTHER_USERNAME)
 
 
 @pytest.fixture
@@ -84,9 +90,20 @@ def anonymous_client(app):
 
 @pytest.fixture
 def client(app, existing_user, credentials):
-    """Logged-in client (asli /login flow se). Purane saare tests isi ko use karte hain."""
+    """Pehle user ka logged-in client (asli /login flow se)."""
     test_client = app.test_client()
     response = test_client.post("/login", data=credentials)
+    assert response.status_code == 302
+    return test_client
+
+
+@pytest.fixture
+def other_client(app, other_user):
+    """Doosre user ka logged-in client."""
+    test_client = app.test_client()
+    response = test_client.post(
+        "/login", data={"username": OTHER_USERNAME, "password": TEST_PASSWORD}
+    )
     assert response.status_code == 302
     return test_client
 
@@ -107,8 +124,11 @@ def category_id(app):
 
 
 @pytest.fixture
-def add_transaction(app, category_id):
-    """Seedha database mein transaction daalta hai (form ke bina). Naye record ki id deta hai."""
+def add_transaction(app, category_id, existing_user):
+    """
+    Seedha database mein transaction daalta hai (form ke bina). Naye record ki id deta hai.
+    owner na do toh pehle test user (existing_user) ki hoti hai.
+    """
 
     def _add(
         title="Test item",
@@ -117,9 +137,11 @@ def add_transaction(app, category_id):
         category="Food",
         on=None,
         description=None,
+        owner=None,
     ) -> int:
         with app.app_context():
             transaction = Transaction(
+                user_id=owner or existing_user,
                 title=title,
                 amount=Decimal(amount),
                 type=kind,

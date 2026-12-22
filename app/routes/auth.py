@@ -1,11 +1,11 @@
 from urllib.parse import urlparse
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 
-from app.auth_forms import LoginForm
+from app.auth_forms import LoginForm, RegisterForm
 from app.extensions import limiter
-from app.services.auth_service import authenticate
+from app.services.auth_service import authenticate, create_user
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -44,6 +44,29 @@ def login():
         flash("Invalid username or password.", "danger")
 
     return render_template("login.html", form=form)
+
+
+@auth_bp.route("/register", methods=["GET", "POST"])
+@limiter.limit("10 per hour", methods=["POST"])  # saari POST attempts count hoti hain
+def register():
+    # Kill switch: REGISTRATION_ENABLED=0 par page exist hi nahi karta
+    if not current_app.config["REGISTRATION_ENABLED"]:
+        abort(404)
+    if current_user.is_authenticated:
+        return redirect(url_for("main.dashboard"))
+
+    form = RegisterForm()
+    if form.validate_on_submit():
+        try:
+            user = create_user(form.username.data, form.password.data)
+        except ValueError as error:
+            flash(str(error), "danger")
+        else:
+            login_user(user)  # register ke baad seedha login
+            flash("Welcome to SpendWise! Your account has been created.", "success")
+            return redirect(url_for("main.dashboard"))
+
+    return render_template("register.html", form=form)
 
 
 @auth_bp.route("/logout", methods=["POST"])

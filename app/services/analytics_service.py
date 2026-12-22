@@ -43,8 +43,8 @@ def month_bounds(first_of_month: date) -> tuple[date, date]:
     return first_of_month, _shift_month(first_of_month, 1)
 
 
-def get_monthly_summary(months: int = 6, today: date | None = None) -> dict:
-    """Last `months` mahino ki income vs expense, missing months zero se fill."""
+def get_monthly_summary(user_id: int, months: int = 6, today: date | None = None) -> dict:
+    """Is user ke last `months` mahino ki income vs expense, missing months zero se fill."""
     today = today or date.today()
     current_month = today.replace(day=1)
     start = _shift_month(current_month, -(months - 1))
@@ -66,7 +66,11 @@ def get_monthly_summary(months: int = 6, today: date | None = None) -> dict:
             income_sum.label("income"),
             expense_sum.label("expense"),
         )
-        .where(Transaction.transaction_date >= start, Transaction.transaction_date < end)
+        .where(
+            Transaction.user_id == user_id,
+            Transaction.transaction_date >= start,
+            Transaction.transaction_date < end,
+        )
         .group_by(year_col, month_col)
     )
 
@@ -86,14 +90,16 @@ def get_monthly_summary(months: int = 6, today: date | None = None) -> dict:
     return {"labels": labels, "income": income, "expense": expense}
 
 
-def get_category_breakdown(start: date | None = None, end: date | None = None) -> dict:
-    """Category-wise expense totals (bade se chhota). start/end None ho toh all-time."""
+def get_category_breakdown(
+    user_id: int, start: date | None = None, end: date | None = None
+) -> dict:
+    """Is user ke category-wise expense totals (bade se chhota). start/end None ho toh all-time."""
     category_total = func.sum(Transaction.amount)
 
     statement = (
         db.select(Category.name, category_total.label("total"))
         .join(Transaction, Transaction.category_id == Category.id)
-        .where(Transaction.type == "expense")
+        .where(Transaction.user_id == user_id, Transaction.type == "expense")
         .group_by(Category.id, Category.name)
         .order_by(category_total.desc(), Category.name)
     )
@@ -109,14 +115,15 @@ def get_category_breakdown(start: date | None = None, end: date | None = None) -
     }
 
 
-def get_daily_spending(first_of_month: date) -> dict:
-    """Ek mahine ke har din ka total expense (kharch na hua ho toh 0)."""
+def get_daily_spending(user_id: int, first_of_month: date) -> dict:
+    """Is user ke ek mahine ke har din ka total expense (kharch na hua ho toh 0)."""
     start, end = month_bounds(first_of_month)
     day_total = func.sum(Transaction.amount)
 
     statement = (
         db.select(Transaction.transaction_date, day_total.label("total"))
         .where(
+            Transaction.user_id == user_id,
             Transaction.type == "expense",
             Transaction.transaction_date >= start,
             Transaction.transaction_date < end,

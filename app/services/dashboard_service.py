@@ -43,8 +43,10 @@ def _apply_date_range(statement, start: date | None, end: date | None):
     return statement
 
 
-def get_totals(start: date | None = None, end: date | None = None) -> tuple[Decimal, Decimal]:
-    """(total_income, total_expense) ek hi SQL query mein."""
+def get_totals(
+    user_id: int, start: date | None = None, end: date | None = None
+) -> tuple[Decimal, Decimal]:
+    """Is user ke (total_income, total_expense) ek hi SQL query mein."""
     income_sum = func.coalesce(
         func.sum(case((Transaction.type == "income", Transaction.amount), else_=0)), 0
     )
@@ -52,7 +54,9 @@ def get_totals(start: date | None = None, end: date | None = None) -> tuple[Deci
         func.sum(case((Transaction.type == "expense", Transaction.amount), else_=0)), 0
     )
 
-    statement = _apply_date_range(db.select(income_sum, expense_sum), start, end)
+    statement = _apply_date_range(
+        db.select(income_sum, expense_sum).where(Transaction.user_id == user_id), start, end
+    )
     total_income, total_expense = db.session.execute(statement).one()
     return Decimal(total_income), Decimal(total_expense)
 
@@ -73,15 +77,15 @@ def calculate_savings_percentage(total_income: Decimal, total_expense: Decimal) 
 
 
 def get_highest_spending_category(
-    start: date | None = None, end: date | None = None
+    user_id: int, start: date | None = None, end: date | None = None
 ) -> dict | None:
-    """Sabse zyada kharch wali category: {"name": ..., "total": ...} ya None."""
+    """Is user ki sabse zyada kharch wali category: {"name": ..., "total": ...} ya None."""
     category_total = func.sum(Transaction.amount)
 
     statement = (
         db.select(Category.name, category_total.label("total"))
         .join(Transaction, Transaction.category_id == Category.id)
-        .where(Transaction.type == "expense")
+        .where(Transaction.user_id == user_id, Transaction.type == "expense")
         .group_by(Category.id, Category.name)
         .order_by(category_total.desc(), Category.name)  # tie ho toh naam se order
     )
@@ -93,28 +97,31 @@ def get_highest_spending_category(
     return {"name": row.name, "total": Decimal(row.total)}
 
 
-def get_recent_transactions(limit: int = RECENT_TRANSACTIONS_LIMIT) -> list[Transaction]:
-    """Latest transactions (period se independent)."""
+def get_recent_transactions(
+    user_id: int, limit: int = RECENT_TRANSACTIONS_LIMIT
+) -> list[Transaction]:
+    """Is user ki latest transactions (period se independent)."""
     statement = (
         db.select(Transaction)
         .options(joinedload(Transaction.category))
+        .where(Transaction.user_id == user_id)
         .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
         .limit(limit)
     )
     return list(db.session.scalars(statement).all())
 
 
-def get_dashboard_summary(period: str = DEFAULT_PERIOD) -> dict:
+def get_dashboard_summary(user_id: int, period: str = DEFAULT_PERIOD) -> dict:
     """Dashboard ke liye saara data ek dictionary mein."""
     start, end = get_date_range(period)
 
-    total_income, total_expense = get_totals(start, end)
+    total_income, total_expense = get_totals(user_id, start, end)
 
     return {
         "total_income": total_income,
         "total_expense": total_expense,
         "balance": calculate_balance(total_income, total_expense),
         "savings_percentage": calculate_savings_percentage(total_income, total_expense),
-        "highest_category": get_highest_spending_category(start, end),
-        "recent_transactions": get_recent_transactions(),
+        "highest_category": get_highest_spending_category(user_id, start, end),
+        "recent_transactions": get_recent_transactions(user_id),
     }

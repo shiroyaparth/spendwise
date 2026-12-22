@@ -1,6 +1,7 @@
 from datetime import date
 
 from flask import Blueprint, current_app, jsonify, render_template, request, url_for
+from flask_login import current_user
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -15,7 +16,7 @@ main_bp = Blueprint("main", __name__)
 def dashboard():
     """Dashboard: route sirf input padhta hai, service ko call karta hai, template render karta hai."""
     period = normalize_period(request.args.get("period"))
-    summary = get_dashboard_summary(period)
+    summary = get_dashboard_summary(current_user.id, period)
 
     # Doughnut chart ka data URL: "month" period mein current month, warna all-time.
     # url_for None wale parameters ko URL se hata deta hai.
@@ -23,7 +24,7 @@ def dashboard():
     category_chart_url = url_for("analytics.category_data", month=chart_month)
 
     # Budget alerts hamesha current month ke hote hain (period toggle se independent)
-    budget_alerts = get_budget_alerts(date.today().replace(day=1))
+    budget_alerts = get_budget_alerts(current_user.id, date.today().replace(day=1))
 
     return render_template(
         "dashboard.html",
@@ -43,14 +44,3 @@ def healthz():
         current_app.logger.exception("Health check failed")
         return jsonify(status="unavailable"), 503
     return jsonify(status="ok")
-
-
-@main_bp.route("/db-check")
-def db_check():
-    """Phase 1 ka database connectivity check (login ke peeche)."""
-    try:
-        version = db.session.execute(text("SELECT version();")).scalar()
-        return f"<h1>Database connected</h1><p>{version}</p>"
-    except Exception as error:
-        current_app.logger.error("Database connection failed: %s", error)
-        return "<h1>Database connection failed</h1><p>Terminal logs check karo.</p>", 500

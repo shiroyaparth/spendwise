@@ -35,12 +35,13 @@ def calculate_budget_status(amount: Decimal, spent: Decimal) -> dict:
     }
 
 
-def _expense_totals(first_of_month: date) -> tuple[Decimal, dict[int, Decimal]]:
-    """Ek mahine ka (total expense, {category_id: category expense}), ek hi query mein."""
+def _expense_totals(user_id: int, first_of_month: date) -> tuple[Decimal, dict[int, Decimal]]:
+    """Is user ke ek mahine ka (total expense, {category_id: category expense}), ek hi query mein."""
     start, end = month_bounds(first_of_month)
     statement = (
         db.select(Transaction.category_id, func.sum(Transaction.amount).label("total"))
         .where(
+            Transaction.user_id == user_id,
             Transaction.type == "expense",
             Transaction.transaction_date >= start,
             Transaction.transaction_date < end,
@@ -51,15 +52,15 @@ def _expense_totals(first_of_month: date) -> tuple[Decimal, dict[int, Decimal]]:
     return sum(by_category.values(), ZERO), by_category
 
 
-def get_budget_overview(first_of_month: date) -> dict:
-    """Us mahine ke saare budgets, spent/remaining/status ke saath (overall pehle)."""
+def get_budget_overview(user_id: int, first_of_month: date) -> dict:
+    """Is user ke us mahine ke saare budgets, spent/remaining/status ke saath (overall pehle)."""
     statement = (
         db.select(Budget)
         .options(joinedload(Budget.category))
-        .where(Budget.month == first_of_month)
+        .where(Budget.user_id == user_id, Budget.month == first_of_month)
     )
     budgets = db.session.scalars(statement).all()
-    total_spent, spent_by_category = _expense_totals(first_of_month)
+    total_spent, spent_by_category = _expense_totals(user_id, first_of_month)
 
     items = []
     for budget in budgets:
@@ -80,18 +81,22 @@ def get_budget_overview(first_of_month: date) -> dict:
     return {"items": items, "total_spent": total_spent}
 
 
-def get_budget_alerts(first_of_month: date) -> list[dict]:
+def get_budget_alerts(user_id: int, first_of_month: date) -> list[dict]:
     """Sirf wo budgets jo warning ya exceeded hain."""
-    items = get_budget_overview(first_of_month)["items"]
+    items = get_budget_overview(user_id, first_of_month)["items"]
     return [item for item in items if item["status"] != "ok"]
 
 
-def save_budget(first_of_month: date, category_id: int | None, amount: Decimal) -> bool:
+def save_budget(
+    user_id: int, first_of_month: date, category_id: int | None, amount: Decimal
+) -> bool:
     """
-    Upsert: budget hai toh amount update, nahi hai toh insert.
+    Upsert (user ke scope mein): budget hai toh amount update, nahi hai toh insert.
     True return karta hai agar naya banaya. Commit yahan hota hai, error route handle karta hai.
     """
-    statement = db.select(Budget).where(Budget.month == first_of_month)
+    statement = db.select(Budget).where(
+        Budget.user_id == user_id, Budget.month == first_of_month
+    )
     if category_id is None:
         statement = statement.where(Budget.category_id.is_(None))
     else:
@@ -100,7 +105,9 @@ def save_budget(first_of_month: date, category_id: int | None, amount: Decimal) 
     budget = db.session.scalar(statement)
     created = budget is None
     if created:
-        db.session.add(Budget(month=first_of_month, category_id=category_id, amount=amount))
+        db.session.add(
+            Budget(user_id=user_id, month=first_of_month, category_id=category_id, amount=amount)
+        )
     else:
         budget.amount = amount
 

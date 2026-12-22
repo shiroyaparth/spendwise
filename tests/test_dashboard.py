@@ -42,9 +42,9 @@ def test_normalize_period_whitelists_values():
     assert normalize_period(None) == "all"
 
 
-def test_summary_of_empty_database(app):
+def test_summary_of_empty_database(app, existing_user):
     with app.app_context():
-        summary = get_dashboard_summary("all")
+        summary = get_dashboard_summary(existing_user, "all")
 
     assert summary["total_income"] == Decimal("0")
     assert summary["total_expense"] == Decimal("0")
@@ -63,9 +63,9 @@ def known_data(add_transaction):
     add_transaction("Electricity", "2000", "expense", "Bills")
 
 
-def test_summary_matches_known_data(app, known_data):
+def test_summary_matches_known_data(app, existing_user, known_data):
     with app.app_context():
-        summary = get_dashboard_summary("all")
+        summary = get_dashboard_summary(existing_user, "all")
 
     assert summary["total_income"] == Decimal("60000")
     assert summary["total_expense"] == Decimal("6000")
@@ -75,22 +75,22 @@ def test_summary_matches_known_data(app, known_data):
     assert summary["highest_category"]["total"] == Decimal("3000")
 
 
-def test_recent_transactions_limited_to_five(app, add_transaction):
+def test_recent_transactions_limited_to_five(app, existing_user, add_transaction):
     for number in range(7):
         add_transaction(title=f"Item {number}")
 
     with app.app_context():
-        summary = get_dashboard_summary("all")
+        summary = get_dashboard_summary(existing_user, "all")
     assert len(summary["recent_transactions"]) == 5
 
 
-def test_month_period_excludes_old_transactions(app, add_transaction):
+def test_month_period_excludes_old_transactions(app, existing_user, add_transaction):
     add_transaction("Old expense", "500", "expense", "Entertainment", on=date(2020, 1, 15))
     add_transaction("Current expense", "100", "expense", "Food")
 
     with app.app_context():
-        all_time = get_dashboard_summary("all")
-        this_month = get_dashboard_summary("month")
+        all_time = get_dashboard_summary(existing_user, "all")
+        this_month = get_dashboard_summary(existing_user, "month")
 
     assert all_time["total_expense"] == Decimal("600")
     assert this_month["total_expense"] == Decimal("100")

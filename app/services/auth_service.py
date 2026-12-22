@@ -1,5 +1,6 @@
 import re
 
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
@@ -9,6 +10,7 @@ MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
 MAX_USERNAME_LENGTH = 50
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]+$")
+USERNAME_TAKEN_MESSAGE = "That username is already taken."
 
 # Unknown username par bhi hash verify hota hai, taaki response time se
 # pata na chale ki username exist karta hai ya nahi.
@@ -41,25 +43,23 @@ def _find_user(username: str) -> User | None:
     return db.session.scalar(db.select(User).where(User.username == username))
 
 
-def count_users() -> int:
-    return len(db.session.scalars(db.select(User.id)).all())
-
-
 def create_user(username: str, password: str) -> User:
-    """Pehla (aur akela) user banata hai. Validation fail ya user pehle se ho toh ValueError."""
+    """Naya user banata hai. Validation fail ya username le liya gaya ho toh ValueError."""
     username = normalize_username(username)
     _validate_username(username)
     _validate_password(password)
 
-    if count_users() > 0:
-        raise ValueError(
-            "A user already exists. SpendWise is single-user; "
-            "use 'set-password' to change the password."
-        )
+    if _find_user(username) is not None:
+        raise ValueError(USERNAME_TAKEN_MESSAGE)
 
     user = User(username=username, password_hash=generate_password_hash(password))
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Do log ek saath same username le rahe hon: DB unique constraint ek ko rokta hai
+        db.session.rollback()
+        raise ValueError(USERNAME_TAKEN_MESSAGE)
     return user
 
 

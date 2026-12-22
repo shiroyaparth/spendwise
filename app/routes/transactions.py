@@ -10,11 +10,13 @@ from flask import (
     request,
     url_for,
 )
+from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.forms import TransactionForm
 from app.models import Transaction
+from app.ownership import get_owned_or_404
 from app.services.transaction_service import (
     generate_csv,
     get_all_categories,
@@ -34,10 +36,10 @@ def format_inr(value):
 
 @transactions_bp.route("/")
 def index():
-    """Transactions list: search + filters (query string se)."""
+    """Is user ki transactions list: search + filters (query string se)."""
     filters = parse_filters(request.args)
-    transactions = get_filtered_transactions(filters)
-    total_income, total_expense = get_filtered_totals(filters)
+    transactions = get_filtered_transactions(current_user.id, filters)
+    total_income, total_expense = get_filtered_totals(current_user.id, filters)
 
     return render_template(
         "transactions.html",
@@ -52,9 +54,9 @@ def index():
 
 @transactions_bp.route("/export")
 def export():
-    """Same filters ke saath CSV download."""
+    """Same filters ke saath CSV download (sirf apna data)."""
     filters = parse_filters(request.args)
-    transactions = get_filtered_transactions(filters)
+    transactions = get_filtered_transactions(current_user.id, filters)
 
     filename = f"spendwise_transactions_{date.today().isoformat()}.csv"
     return Response(
@@ -70,6 +72,7 @@ def add():
 
     if form.validate_on_submit():
         transaction = Transaction(
+            user_id=current_user.id,  # owner hamesha server decide karta hai, form se kabhi nahi
             title=form.title.data,
             amount=form.amount.data,
             type=form.type.data,
@@ -94,7 +97,7 @@ def add():
 
 @transactions_bp.route("/<int:transaction_id>/edit", methods=["GET", "POST"])
 def edit(transaction_id):
-    transaction = db.get_or_404(Transaction, transaction_id)
+    transaction = get_owned_or_404(Transaction, transaction_id, current_user.id)
     # obj=transaction: GET pe form existing values se prefill hota hai
     form = TransactionForm(obj=transaction)
 
@@ -120,7 +123,7 @@ def edit(transaction_id):
 
 @transactions_bp.route("/<int:transaction_id>/delete", methods=["POST"])
 def delete(transaction_id):
-    transaction = db.get_or_404(Transaction, transaction_id)
+    transaction = get_owned_or_404(Transaction, transaction_id, current_user.id)
     try:
         db.session.delete(transaction)
         db.session.commit()

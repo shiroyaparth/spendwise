@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Create account{% endblock %}
+
+{% block content %}
+<div class="panel mx-auto mt-5" style="max-width: 400px;">
+    <h1 class="h4 mb-1">Create your account</h1>
+    <p class="text-muted small mb-4">Your data is private to your account.</p>
+
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+
+        <div class="mb-3">
+            {{ form.username.label(class_="form-label") }}
+            {{ form.username(class_="form-control" ~ (" is-invalid" if form.username.errors else ""), autofocus=true, autocomplete="username") }}
+            <div class="form-text">Letters, numbers, dot, underscore, hyphen.</div>
+            {% for error in form.username.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-3">
+            {{ form.password.label(class_="form-label") }}
+            {{ form.password(class_="form-control" ~ (" is-invalid" if form.password.errors else ""), autocomplete="new-password") }}
+            <div class="form-text">At least 10 characters.</div>
+            {% for error in form.password.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-4">
+            {{ form.confirm_password.label(class_="form-label") }}
+            {{ form.confirm_password(class_="form-control" ~ (" is-invalid" if form.confirm_password.errors else ""), autocomplete="new-password") }}
+            {% for error in form.confirm_password.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100">Create account</button>
+    </form>
+
+    <p class="text-center small text-muted mt-3 mb-0">
+        Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>
+    </p>
+</div>
+{% endblock %}

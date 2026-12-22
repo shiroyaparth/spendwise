@@ -89,9 +89,12 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def build_conditions(filters: TransactionFilters) -> list:
-    """Active filters ki SQL conditions. List, list, aur CSV teeno yahi use karte hain."""
-    conditions = []
+def build_conditions(user_id: int, filters: TransactionFilters) -> list:
+    """
+    SQL conditions. Pehli condition HAMESHA user ki hai: list, totals aur CSV teeno yahi
+    use karte hain, isliye koi bhi query doosre user ka data nahi laa sakti.
+    """
+    conditions = [Transaction.user_id == user_id]
     if filters.q:
         pattern = f"%{_escape_like(filters.q)}%"
         conditions.append(Transaction.title.ilike(pattern, escape="\\"))
@@ -106,17 +109,17 @@ def build_conditions(filters: TransactionFilters) -> list:
     return conditions
 
 
-def get_filtered_transactions(filters: TransactionFilters) -> list[Transaction]:
+def get_filtered_transactions(user_id: int, filters: TransactionFilters) -> list[Transaction]:
     statement = (
         db.select(Transaction)
         .options(joinedload(Transaction.category))
-        .where(*build_conditions(filters))
+        .where(*build_conditions(user_id, filters))
         .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
     )
     return list(db.session.scalars(statement).all())
 
 
-def get_filtered_totals(filters: TransactionFilters) -> tuple[Decimal, Decimal]:
+def get_filtered_totals(user_id: int, filters: TransactionFilters) -> tuple[Decimal, Decimal]:
     """Filtered rows ka (total_income, total_expense), ek hi aggregate query mein."""
     income_sum = func.coalesce(
         func.sum(case((Transaction.type == "income", Transaction.amount), else_=0)), 0
@@ -124,13 +127,13 @@ def get_filtered_totals(filters: TransactionFilters) -> tuple[Decimal, Decimal]:
     expense_sum = func.coalesce(
         func.sum(case((Transaction.type == "expense", Transaction.amount), else_=0)), 0
     )
-    statement = db.select(income_sum, expense_sum).where(*build_conditions(filters))
+    statement = db.select(income_sum, expense_sum).where(*build_conditions(user_id, filters))
     total_income, total_expense = db.session.execute(statement).one()
     return Decimal(total_income), Decimal(total_expense)
 
 
 def get_all_categories() -> list[Category]:
-    """Filter dropdown ke liye."""
+    """Filter dropdown ke liye (categories sab users ke liye shared hain)."""
     return list(db.session.scalars(db.select(Category).order_by(Category.id)).all())
 
 

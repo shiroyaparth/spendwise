@@ -36,16 +36,18 @@ def test_progress_bar_never_exceeds_100_percent():
     assert result["bar_percent"] == Decimal("100")
 
 
-def test_overview_combines_overall_and_category_budgets(app, add_transaction, category_id):
+def test_overview_combines_overall_and_category_budgets(
+    app, existing_user, add_transaction, category_id
+):
     month = date.today().replace(day=1)
     add_transaction("Lunch", "1000", "expense", "Food")
     add_transaction("Shoes", "3000", "expense", "Shopping")
 
     with app.app_context():
-        save_budget(month, None, Decimal("7000"))
-        save_budget(month, category_id("Shopping", "expense"), Decimal("2500"))
-        overview = get_budget_overview(month)
-        alerts = get_budget_alerts(month)
+        save_budget(existing_user, month, None, Decimal("7000"))
+        save_budget(existing_user, month, category_id("Shopping", "expense"), Decimal("2500"))
+        overview = get_budget_overview(existing_user, month)
+        alerts = get_budget_alerts(existing_user, month)
 
     overall, shopping = overview["items"]  # overall hamesha pehle
     assert overall["is_overall"] is True
@@ -60,35 +62,35 @@ def test_overview_combines_overall_and_category_budgets(app, add_transaction, ca
     assert [alert["name"] for alert in alerts] == ["Shopping"]
 
 
-def test_budget_ignores_income_and_other_months(app, add_transaction, category_id):
+def test_budget_ignores_income_and_other_months(app, existing_user, add_transaction, category_id):
     month = date.today().replace(day=1)
     add_transaction("Pay", "9999", "income", "Salary")
     add_transaction("Old food", "500", "expense", "Food", on=date(2020, 1, 10))
 
     with app.app_context():
-        save_budget(month, category_id("Food", "expense"), Decimal("1000"))
-        item = get_budget_overview(month)["items"][0]
+        save_budget(existing_user, month, category_id("Food", "expense"), Decimal("1000"))
+        item = get_budget_overview(existing_user, month)["items"][0]
 
     assert item["spent"] == Decimal("0")
 
 
-def test_save_budget_is_upsert_for_overall_budget(app):
+def test_save_budget_is_upsert_for_overall_budget(app, existing_user):
     month = date.today().replace(day=1)
     with app.app_context():
-        assert save_budget(month, None, Decimal("5000")) is True
-        assert save_budget(month, None, Decimal("6000")) is False
+        assert save_budget(existing_user, month, None, Decimal("5000")) is True
+        assert save_budget(existing_user, month, None, Decimal("6000")) is False
 
         budgets = db.session.scalars(db.select(Budget)).all()
         assert len(budgets) == 1
         assert budgets[0].amount == Decimal("6000")
 
 
-def test_save_budget_is_upsert_for_category_budget(app, category_id):
+def test_save_budget_is_upsert_for_category_budget(app, existing_user, category_id):
     month = date.today().replace(day=1)
     food = category_id("Food", "expense")
     with app.app_context():
-        assert save_budget(month, food, Decimal("1000")) is True
-        assert save_budget(month, food, Decimal("1500")) is False
+        assert save_budget(existing_user, month, food, Decimal("1000")) is True
+        assert save_budget(existing_user, month, food, Decimal("1500")) is False
         assert len(db.session.scalars(db.select(Budget)).all()) == 1
 
 
@@ -134,9 +136,9 @@ def test_income_category_cannot_have_budget(client, category_id, count_rows):
     assert count_rows(Budget) == 0
 
 
-def test_delete_budget(app, client, count_rows):
+def test_delete_budget(app, client, existing_user, count_rows):
     with app.app_context():
-        save_budget(date(2026, 12, 1), None, Decimal("5000"))
+        save_budget(existing_user, date(2026, 12, 1), None, Decimal("5000"))
         budget_id = db.session.scalar(db.select(Budget.id))
 
     assert client.get(f"/budgets/{budget_id}/delete").status_code == 405
@@ -145,10 +147,17 @@ def test_delete_budget(app, client, count_rows):
     assert client.post("/budgets/9999/delete").status_code == 404
 
 
-def test_dashboard_shows_exceeded_budget_alert(app, client, add_transaction, category_id):
+def test_dashboard_shows_exceeded_budget_alert(
+    app, client, existing_user, add_transaction, category_id
+):
     add_transaction("Shoes", "3000", "expense", "Shopping")
     with app.app_context():
-        save_budget(date.today().replace(day=1), category_id("Shopping", "expense"), Decimal("2000"))
+        save_budget(
+            existing_user,
+            date.today().replace(day=1),
+            category_id("Shopping", "expense"),
+            Decimal("2000"),
+        )
 
     body = client.get("/").get_data(as_text=True)
     assert "exceeded" in body
