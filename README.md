@@ -158,3 +158,37 @@ The test database name must contain `test`; otherwise pytest refuses to start.
 - Pagination and keeping filters after edit or delete
 - Recurring transactions
 - Multi-currency support
+
+## Deployment (Render)
+
+1. Push the repository to GitHub (never commit `.env`).
+2. Create a PostgreSQL database on Render and copy its **Internal Database URL**.
+3. Create a Web Service from the repository:
+   - Build command: `pip install -r requirements.txt`
+   - Start command:
+     `flask --app run db upgrade && flask --app run seed-categories && gunicorn --config gunicorn.conf.py run:app`
+   - Health check path: `/healthz`
+4. Set environment variables:
+
+| Variable | Purpose |
+|---|---|
+| `APP_ENV` | `production` |
+| `SECRET_KEY` | Random string, at least 32 characters |
+| `DATABASE_URL` | Render Internal Database URL |
+| `PYTHON_VERSION` | e.g. `3.12.8` |
+| `REGISTRATION_ENABLED` | `0` closes `/register` |
+| `TRUSTED_PROXY_COUNT` | Number of reverse proxies in front of the app (default `1` in production) |
+
+5. Register your account at `/register`, then set `REGISTRATION_ENABLED=0` if you do not want others to sign up.
+
+Note: Render's free PostgreSQL expires after 30 days and free web services spin down when idle.
+Back up your data (`pg_dump`) or use a paid database for anything you care about.
+
+## Known limitations
+
+- Accounts use username and password only: there is no email, email verification or password reset.
+- Registration is open unless `REGISTRATION_ENABLED=0`; the rate limiter is per-process and in-memory.
+- Categories are shared by all users; there are no custom categories.
+- No account deletion or admin panel yet.
+- Currency formatting is fixed to INR (`₹`).
+- Transactions list has no pagination yet.
